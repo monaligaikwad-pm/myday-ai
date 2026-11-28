@@ -1,0 +1,305 @@
+
+#root {
+  min-height: 100vh;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #f6f7fb;
+  color: #252b3a;
+  font-family: Inter, Arial, sans-serif;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.app {
+  min-height: 100vh;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px max(24px, calc((100% - 900px) / 2));
+  background: #ffffff;
+  border-bottom: 1px solid #eceef3;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 24px;
+  color: #3949ab;
+}
+
+.header p {
+  margin: 5px 0 0;
+  color: #7b8190;
+  font-size: 13px;
+}
+
+.icon-button {
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 50%;
+  background: #f0f1ff;
+  color: #3949ab;
+  cursor: pointer;
+  font-size: 20px;
+}
+
+.dashboard {
+  width: min(100% - 32px, 760px);
+  margin: 32px auto;
+}
+
+.greeting {
+  margin-bottom: 24px;
+}
+
+.eyebrow {
+  color: #858b9b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+}
+
+.greeting h2 {
+  margin: 10px 0;
+  font-size: 27px;
+}
+
+.greeting > p:last-child {
+  color: #777f90;
+  font-size: 14px;
+}
+
+.card {
+  margin-bottom: 18px;
+  padding: 22px;
+  background: #ffffff;
+  border: 1px solid #eceef3;
+  border-radius: 16px;
+  box-shadow: 0 3px 12px rgba(35, 45, 75, 0.035);
+}
+
+.briefing {
+  background: #eef0ff;
+  border-color: #e3e6ff;
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.section-heading h3,
+.section-heading span {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.tag {
+  padding: 5px 9px;
+  background: #ffffff;
+  border-radius: 20px;
+  color: #5865b5;
+  font-size: 10px !important;
+  letter-spacing: 0.5px;
+}
+
+.card h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.card > p {
+  color: #737b8b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.briefing-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.briefing-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.briefing-stats strong {
+  font-size: 23px;
+  color: #3949ab;
+}
+
+.briefing-stats span {
+  color: #70778a;
+  font-size: 11px;
+}
+
+.muted {
+  color: #81889a;
+  font-size: 12px !important;
+}
+
+.schedule-item {
+  display: flex;
+  gap: 20px;
+  padding: 15px 0;
+  border-top: 1px solid #f0f1f5;
+}
+
+.time {
+  min-width: 85px;
+  color: #5967bd;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.schedule-item strong {
+  font-size: 13px;
+}
+
+.schedule-item p {
+  margin: 5px 0 0;
+  color: #858b99;
+  font-size: 12px;
+}
+
+.task {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid #f0f1f5;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.task input {
+  width: 17px;
+  height: 17px;
+  accent-color: #5865bd;
+}
+
+.task input:checked + span {
+  color: #9298a5;
+  text-decoration: line-through;
+}
+
+.wellness-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.wellness-grid div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px 10px;
+  background: #f7f8fc;
+  border-radius: 12px;
+}
+
+.wellness-grid div > span {
+  font-size: 22px;
+}
+
+.wellness-grid strong {
+  font-size: 12px;
+}
+
+.wellness-grid small {
+  color: #858b99;
+  font-size: 10px;
+}
+
+.assistant-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px;
+  background: #3949ab;
+  color: #ffffff;
+  border-radius: 16px;
+}
+
+.assistant-prompt > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.assistant-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  font-size: 22px;
+}
+
+.assistant-prompt p {
+  margin: 5px 0 0;
+  color: #dce0ff;
+  font-size: 12px;
+}
+
+.assistant-prompt button {
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #3949ab;
+  cursor: pointer;
+  font-size: 20px;
+}
+
+footer {
+  padding: 28px 0;
+  color: #9ba1ae;
+  text-align: center;
+  font-size: 11px;
+}
+
+@media (max-width: 480px) {
+  .dashboard {
+    margin-top: 24px;
+  }
+
+  .greeting h2 {
+    font-size: 23px;
+  }
+
+  .card {
+    padding: 18px;
+  }
+
+  .wellness-grid {
+    gap: 8px;
+  }
+
+  .wellness-grid div {
+    padding: 12px 8px;
+  }
+}
