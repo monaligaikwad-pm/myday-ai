@@ -4,10 +4,14 @@ os.environ["OAUTHLIB_INSECURE_TRANSPORT"] = "1"
 
 import secrets
 from pathlib import Path
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from google_auth_oauthlib.flow import Flow
+from google.oauth2.credentials import Credentials
+from google.auth.transport.requests import Request as GoogleAuthRequest
+from googleapiclient.discovery import build
 from dotenv import load_dotenv
 
 
@@ -59,6 +63,7 @@ def create_google_flow(state=None):
     return flow
 
 
+# Google OAuth login
 @router.get("/auth/google/login")
 def google_login():
     state = secrets.token_urlsafe(32)
@@ -96,6 +101,7 @@ def google_login():
     return response
 
 
+# Google OAuth callback
 @router.get("/auth/google/callback")
 def google_callback(request: Request):
     saved_state = request.cookies.get("google_oauth_state")
@@ -149,3 +155,108 @@ def google_callback(request: Request):
     redirect_response.delete_cookie("google_oauth_code_verifier")
 
     return redirect_response
+
+
+# Create an authenticated Google Calendar connection
+def get_calendar_service():
+    if not TOKEN_FILE.exists():
+        raise HTTPException(
+            status_code=401,
+            detail="Google Calendar is not connected."
+        )
+
+    credentials = Credentials.from_authorized_user_file(
+        str(TOKEN_FILE),
+        SCOPES
+    )
+
+    # Refresh expired credentials when possible
+    if credentials.expired and credentials.refresh_token:
+        try:
+            credentials.refresh(GoogleAuthRequest())
+
+            TOKEN_FILE.write_text(
+                credentials.to_json(),
+                encoding="utf-8"
+            )
+
+        except Exception as error:
+            print(
+                f"Google token refresh failed: "
+                f"{type(error).__name__}: {error}",
+                flush=True
+            )
+
+            raise HTTPException(
+                status_code=401,
+                detail="Google session expired. Please reconnect."
+            )
+
+    if not credentials.valid:
+        raise HTTPException(
+            status_code=401,
+            detail="Google credentials are invalid. Please reconnect."
+        )
+
+    service = build(
+        "calendar",
+        "v3",
+        credentials=credentials,
+        cache_discovery=False
+    )
+
+    return service
+
+
+# Retrieve the next 10 upcoming Google Calendar events
+@router.get("/calendar/events")
+def get_calendar_events():
+    try:
+        service = get_calendar_service()
+
+        now = datetime.now(timezone.utc).isoformat()
+
+        events_result = service.events().list(
+            calendarId="primary",
+            timeMin=now,
+            maxResults=10,
+            singleEvents=True,
+            orderBy="startTime"
+        ).execute()
+
+        events = events_result.get("items", [])
+
+        return {
+            "connected": True,
+            "total_events": len(events),
+            "events": [
+                {
+                    "id": event.get("id"),
+                    "summary": event.get("summary", "Untitled event"),
+                    "start": event.get("start", {}).get(
+                        "dateTime",
+                        event.get("start", {}).get("date")
+                    ),
+                    "end": event.get("end", {}).get(
+                        "dateTime",
+                        event.get("end", {}).get("date")
+                    )
+                }
+                for event in events
+            ]
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        print(
+            f"Calendar retrieval failed: "
+            f"{type(error).__name__}: {error}",
+            flush=True
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to retrieve Google Calendar events."
+        )

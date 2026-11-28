@@ -1,4 +1,6 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
 from backend.google_calendar import router as google_calendar_router
 
 app = FastAPI(
@@ -6,7 +8,22 @@ app = FastAPI(
     description="Your personal AI-powered daily assistant",
     version="1.0.0"
 )
-app.include_router(google_calendar_router)  
+
+# Allow the React frontend to communicate with FastAPI
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173"
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Register Google Calendar routes
+app.include_router(google_calendar_router)
+
 
 @app.get("/")
 def home():
@@ -22,5 +39,3 @@ def health_check():
         "status": "healthy",
         "application": "MyDay AI"
     }
-    
-    
