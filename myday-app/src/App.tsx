@@ -16,6 +16,10 @@ type CalendarStatus =
   | 'error'
 
 function App() {
+  // Detect the device's current timezone
+  const deviceTimezone =
+    Intl.DateTimeFormat().resolvedOptions().timeZone
+
   // Existing task completion storage
   const [completedTasks, setCompletedTasks] = useState<string[]>(() => {
     const savedTasks = localStorage.getItem('myday-completed-tasks')
@@ -45,7 +49,7 @@ function App() {
     const loadCalendarEvents = async () => {
       try {
         const response = await fetch(
-          'http://localhost:8001/calendar/events'
+          `http://localhost:8001/calendar/events?timezone=${encodeURIComponent(deviceTimezone)}`
         )
 
         if (cancelled) return

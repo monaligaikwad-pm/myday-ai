@@ -4,7 +4,8 @@ os.environ["OAUTHLIB_INSECURE_TRANSPORT"] = "1"
 
 import secrets
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timezone as dt_timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -208,26 +209,78 @@ def get_calendar_service():
     return service
 
 
+# Select the best available timezone
+def get_active_timezone(service, requested_timezone):
+    # First preference: timezone detected by the user's device
+    if requested_timezone:
+        try:
+            active_timezone = ZoneInfo(requested_timezone)
+
+            return active_timezone, "device", None
+
+        except (ZoneInfoNotFoundError, ValueError):
+            print(
+                f"Invalid device timezone received: {requested_timezone}",
+                flush=True
+            )
+
+    # Second preference: timezone configured in Google Calendar
+    calendar_timezone = None
+
+    try:
+        calendar_settings = service.calendars().get(
+            calendarId="primary"
+        ).execute()
+
+        calendar_timezone = calendar_settings.get("timeZone")
+
+        if calendar_timezone:
+            active_timezone = ZoneInfo(calendar_timezone)
+
+            return active_timezone, "google_calendar", calendar_timezone
+
+    except Exception as error:
+        print(
+            f"Could not retrieve Google Calendar timezone: "
+            f"{type(error).__name__}: {error}",
+            flush=True
+        )
+
+    # Final fallback: UTC
+    return ZoneInfo("UTC"), "utc_fallback", calendar_timezone
+
+
 # Retrieve the next 10 upcoming Google Calendar events
 @router.get("/calendar/events")
-def get_calendar_events():
+def get_calendar_events(timezone: str | None = None):
     try:
         service = get_calendar_service()
 
-        now = datetime.now(timezone.utc).isoformat()
+        active_timezone, timezone_source, calendar_timezone = (
+            get_active_timezone(service, timezone)
+        )
+
+        # Calculate the current time and convert it to UTC for Google API
+        now = datetime.now(active_timezone).astimezone(
+            dt_timezone.utc
+        ).isoformat()
 
         events_result = service.events().list(
             calendarId="primary",
             timeMin=now,
             maxResults=10,
             singleEvents=True,
-            orderBy="startTime"
+            orderBy="startTime",
+            timeZone=active_timezone.key
         ).execute()
 
         events = events_result.get("items", [])
 
         return {
             "connected": True,
+            "timezone": active_timezone.key,
+            "timezone_source": timezone_source,
+            "calendar_timezone": calendar_timezone,
             "total_events": len(events),
             "events": [
                 {
