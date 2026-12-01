@@ -15,6 +15,7 @@ interface Task {
   createdAt: string
   taskDate: string
   carryForwardDecision?: 'accepted' | 'rejected' | null
+  keepForLaterUntil?: string | null
 }
 
 type CalendarStatus =
@@ -35,6 +36,15 @@ function getLocalDateKey(date = new Date()) {
     String(date.getMonth() + 1).padStart(2, '0'),
     String(date.getDate()).padStart(2, '0'),
   ].join('-')
+}
+
+function getNextLocalDateKey(date = new Date()) {
+  const nextDate = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate() + 1
+  )
+  return getLocalDateKey(nextDate)
 }
 
 function createTaskId() {
@@ -58,6 +68,11 @@ function loadTasks(): Task[] {
           ...task,
           taskDate: task.taskDate || today,
           carryForwardDecision: task.carryForwardDecision ?? null,
+          // Older "Not today" decisions have no reminder date, so bring
+          // those tasks back into review rather than leaving them hidden.
+          keepForLaterUntil:
+            task.keepForLaterUntil ??
+            (task.carryForwardDecision === 'rejected' ? today : null),
         }))
       }
     }
@@ -166,6 +181,7 @@ function App() {
       createdAt: new Date().toISOString(),
       taskDate: today,
       carryForwardDecision: null,
+      keepForLaterUntil: null,
     }
 
     setTasks((previous) => [newTask, ...previous])
@@ -192,11 +208,17 @@ function App() {
     )
   }
 
-  const rejectCarryForward = (taskId: string) => {
+  const keepForLater = (taskId: string) => {
+    const remindAgainOn = getNextLocalDateKey()
+
     setTasks((previous) =>
       previous.map((task) =>
         task.id === taskId
-          ? { ...task, carryForwardDecision: 'rejected' }
+          ? {
+              ...task,
+              carryForwardDecision: 'rejected',
+              keepForLaterUntil: remindAgainOn,
+            }
           : task
       )
     )
@@ -265,10 +287,13 @@ function App() {
     (task) =>
       task.taskDate < today &&
       !task.completed &&
-      task.carryForwardDecision == null
+      (!task.keepForLaterUntil || task.keepForLaterUntil <= today)
   )
-  const earlierTasks = tasks.filter(
-    (task) => task.taskDate < today && task.carryForwardDecision === 'rejected'
+  const keptForLaterTasks = tasks.filter(
+    (task) =>
+      !task.completed &&
+      Boolean(task.keepForLaterUntil) &&
+      task.keepForLaterUntil! > today
   )
 
   const formatTaskDate = (dateKey: string) => {
@@ -339,9 +364,9 @@ function App() {
                   </button>
                   <button
                     className="carry-forward-reject"
-                    onClick={() => rejectCarryForward(task.id)}
+                    onClick={() => keepForLater(task.id)}
                   >
-                    Not today
+                    Keep for later
                   </button>
                 </div>
               </div>
@@ -444,19 +469,21 @@ function App() {
           </div>
         </section>
 
-        {earlierTasks.length > 0 && (
-          <section className="card earlier-tasks-card">
+        {keptForLaterTasks.length > 0 && (
+          <section className="card keep-later-card">
             <div className="section-heading">
-              <h3>Kept for later</h3>
-              <span className="muted">{earlierTasks.length} not carried forward</span>
+              <h3>Keep for later</h3>
+              <span className="muted">{keptForLaterTasks.length} saved</span>
             </div>
             <p className="muted">
-              These tasks were not moved into today. They are kept here, not deleted.
+              These tasks will come back for review on the next day.
             </p>
-            {earlierTasks.map((task) => (
-              <div className="earlier-task" key={task.id}>
+            {keptForLaterTasks.map((task) => (
+              <div className="keep-later-item" key={task.id}>
                 <span>{task.title}</span>
-                <small>From {formatTaskDate(task.taskDate)}</small>
+                <small>
+                  Back on {formatTaskDate(task.keepForLaterUntil!)}
+                </small>
               </div>
             ))}
           </section>
