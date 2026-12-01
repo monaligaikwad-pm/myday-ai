@@ -548,7 +548,7 @@ function App() {
         {keptForLaterTasks.length > 0 && (
           <section className="card keep-later-card">
             <div className="section-heading">
-              <h3>Keep for later</h3>
+              <h3>Do it later</h3>
               <span className="muted">{keptForLaterTasks.length} saved</span>
             </div>
             <p className="muted">
