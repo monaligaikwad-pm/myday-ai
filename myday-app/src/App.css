@@ -398,7 +398,7 @@ footer {
 }
 
 .carry-forward-details span,
-.earlier-task small {
+.keep-later-item small {
   color: #858b99;
   font-size: 11px;
 }
@@ -430,7 +430,7 @@ footer {
   color: #596174;
 }
 
-.earlier-task {
+.keep-later-item {
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -439,7 +439,7 @@ footer {
   font-size: 13px;
 }
 
-.earlier-task span {
+.keep-later-item span {
   overflow-wrap: anywhere;
 }
 
