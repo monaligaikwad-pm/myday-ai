@@ -1,5 +1,4 @@
-
-import { useState, useEffect } from 'react'
+import { useState, useEffect, type FormEvent } from 'react'
 import './App.css'
 
 interface CalendarEvent {
@@ -9,38 +8,81 @@ interface CalendarEvent {
   end: string | null
 }
 
+interface Task {
+  id: string
+  title: string
+  completed: boolean
+  createdAt: string
+}
+
 type CalendarStatus =
   | 'loading'
   | 'connected'
   | 'not_connected'
   | 'error'
 
+const starterTaskTitles = [
+  'Review today’s tasks',
+  'Spend time learning',
+  'Make time for a walk',
+]
+
+function createTaskId() {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `task-${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
+function loadTasks(): Task[] {
+  try {
+    const savedTasks = localStorage.getItem('myday-tasks')
+
+    if (savedTasks) {
+      const parsedTasks: unknown = JSON.parse(savedTasks)
+
+      if (Array.isArray(parsedTasks)) {
+        return parsedTasks as Task[]
+      }
+    }
+
+    // Migrate completion states from the earlier checklist implementation.
+    const savedCompletedTasks = localStorage.getItem('myday-completed-tasks')
+    const completedTitles: string[] = savedCompletedTasks
+      ? JSON.parse(savedCompletedTasks)
+      : []
+
+    return starterTaskTitles.map((title, index) => ({
+      id: `starter-${index + 1}`,
+      title,
+      completed: completedTitles.includes(title),
+      createdAt: new Date().toISOString(),
+    }))
+  } catch {
+    // If browser storage contains invalid data, start with the standard tasks.
+    return starterTaskTitles.map((title, index) => ({
+      id: `starter-${index + 1}`,
+      title,
+      completed: false,
+      createdAt: new Date().toISOString(),
+    }))
+  }
+}
+
 function App() {
   // Detect the device's current timezone
   const deviceTimezone =
     Intl.DateTimeFormat().resolvedOptions().timeZone
 
-  // Existing task completion storage
-  const [completedTasks, setCompletedTasks] = useState<string[]>(() => {
-    const savedTasks = localStorage.getItem('myday-completed-tasks')
-
-    return savedTasks ? JSON.parse(savedTasks) : []
-  })
+  // Task management: load saved tasks or migrate the original checklist.
+  const [tasks, setTasks] = useState<Task[]>(loadTasks)
+  const [newTaskTitle, setNewTaskTitle] = useState('')
 
   // Google Calendar data
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([])
   const [totalEvents, setTotalEvents] = useState(0)
   const [calendarStatus, setCalendarStatus] =
     useState<CalendarStatus>('loading')
-
   const [calendarError, setCalendarError] = useState('')
-
-  // Starter tasks (currently stored locally)
-  const tasks = [
-    'Review today’s tasks',
-    'Spend time learning',
-    'Make time for a walk',
-  ]
 
   // Retrieve Google Calendar events
   useEffect(() => {
@@ -73,12 +115,10 @@ function App() {
         setTotalEvents(data.total_events || 0)
         setCalendarStatus('connected')
         setCalendarError('')
-
       } catch (error) {
         if (cancelled) return
 
         console.error('Calendar connection error:', error)
-
         setCalendarStatus('error')
         setCalendarError(
           'Unable to reach Google Calendar. Please check your connection.'
@@ -91,21 +131,37 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [deviceTimezone])
 
-  // Save task completion locally
+  // Save the complete task list on this device whenever it changes.
   useEffect(() => {
-    localStorage.setItem(
-      'myday-completed-tasks',
-      JSON.stringify(completedTasks)
-    )
-  }, [completedTasks])
+    localStorage.setItem('myday-tasks', JSON.stringify(tasks))
+  }, [tasks])
 
-  const toggleTask = (task: string) => {
-    setCompletedTasks((previous) =>
-      previous.includes(task)
-        ? previous.filter((item) => item !== task)
-        : [...previous, task]
+  const addTask = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+
+    const title = newTaskTitle.trim()
+    if (!title) return
+
+    const newTask: Task = {
+      id: createTaskId(),
+      title,
+      completed: false,
+      createdAt: new Date().toISOString(),
+    }
+
+    setTasks((previous) => [newTask, ...previous])
+    setNewTaskTitle('')
+  }
+
+  const toggleTask = (taskId: string) => {
+    setTasks((previous) =>
+      previous.map((task) =>
+        task.id === taskId
+          ? { ...task, completed: !task.completed }
+          : task
+      )
     )
   }
 
@@ -192,13 +248,10 @@ function App() {
     return `${startTime} - ${endTime}`
   }
 
-  const pendingTasks = tasks.filter(
-    (task) => !completedTasks.includes(task)
-  ).length
+  const pendingTasks = tasks.filter((task) => !task.completed).length
 
   return (
     <div className="app">
-
       <header className="header">
         <div>
           <h1>MyDay AI</h1>
@@ -211,7 +264,6 @@ function App() {
       </header>
 
       <main className="dashboard">
-
         <section className="greeting">
           <p className="eyebrow">{formattedDate}</p>
           <h2>{greeting}, Monali!</h2>
@@ -286,10 +338,7 @@ function App() {
 
           {calendarStatus === 'connected' &&
             calendarEvents.map((event) => (
-              <div
-                className="schedule-item"
-                key={event.id}
-              >
+              <div className="schedule-item" key={event.id}>
                 <span className="time">
                   {event.start
                     ? getEventDateLabel(event.start)
@@ -340,7 +389,7 @@ function App() {
           )}
         </section>
 
-        {/* Local task checklist */}
+        {/* Task management */}
         <section className="card">
           <div className="section-heading">
             <h3>Your priorities</h3>
@@ -351,20 +400,48 @@ function App() {
           </div>
 
           <p className="muted">
-            Starter suggestions. Completion is saved on this device.
+            Add your priorities and check them off as you complete them.
+            Your tasks are saved on this device.
           </p>
 
-          {tasks.map((task) => (
-            <label className="task" key={task}>
-              <input
-                type="checkbox"
-                checked={completedTasks.includes(task)}
-                onChange={() => toggleTask(task)}
-              />
+          <form className="task-form" onSubmit={addTask}>
+            <input
+              className="task-input"
+              type="text"
+              value={newTaskTitle}
+              onChange={(event) => setNewTaskTitle(event.target.value)}
+              placeholder="Add a task for today..."
+              aria-label="New task"
+              maxLength={120}
+            />
+            <button
+              className="add-task-button"
+              type="submit"
+              disabled={!newTaskTitle.trim()}
+            >
+              Add task
+            </button>
+          </form>
 
-              <span>{task}</span>
-            </label>
-          ))}
+          <div className="task-list">
+            {tasks.map((task) => (
+              <label className="task" key={task.id}>
+                <input
+                  type="checkbox"
+                  checked={task.completed}
+                  onChange={() => toggleTask(task.id)}
+                />
+
+                <span>{task.title}</span>
+              </label>
+            ))}
+
+            {tasks.length === 0 && (
+              <p className="empty-tasks">
+                No tasks yet. Add your first priority above.
+              </p>
+            )}
+          </div>
         </section>
 
         {/* Wellness placeholder */}
@@ -418,7 +495,6 @@ function App() {
         <footer>
           MyDay AI · Your personal day companion
         </footer>
-
       </main>
     </div>
   )
