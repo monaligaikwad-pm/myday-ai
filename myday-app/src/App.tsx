@@ -395,7 +395,7 @@ function App() {
                     className="carry-forward-accept"
                     onClick={() => acceptCarryForward(task.id)}
                   >
-                    Carry forward
+                    Proceed
                   </button>
                   <button
                     className="carry-forward-reschedule"
@@ -413,7 +413,7 @@ function App() {
                     className="carry-forward-reject"
                     onClick={() => keepForLater(task.id)}
                   >
-                    Keep for later
+                    Do it later
                   </button>
                 </div>
                 {rescheduleTaskId === task.id && (
