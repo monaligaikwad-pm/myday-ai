@@ -13,6 +13,8 @@ interface Task {
   title: string
   completed: boolean
   createdAt: string
+  taskDate: string
+  carryForwardDecision?: 'accepted' | 'rejected' | null
 }
 
 type CalendarStatus =
@@ -27,6 +29,14 @@ const starterTaskTitles = [
   'Make time for a walk',
 ]
 
+function getLocalDateKey(date = new Date()) {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-')
+}
+
 function createTaskId() {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
@@ -34,6 +44,8 @@ function createTaskId() {
 }
 
 function loadTasks(): Task[] {
+  const today = getLocalDateKey()
+
   try {
     const savedTasks = localStorage.getItem('myday-tasks')
 
@@ -41,11 +53,16 @@ function loadTasks(): Task[] {
       const parsedTasks: unknown = JSON.parse(savedTasks)
 
       if (Array.isArray(parsedTasks)) {
-        return parsedTasks as Task[]
+        // Add taskDate to tasks created by the earlier task-management version.
+        return parsedTasks.map((task: any) => ({
+          ...task,
+          taskDate: task.taskDate || today,
+          carryForwardDecision: task.carryForwardDecision ?? null,
+        }))
       }
     }
 
-    // Migrate completion states from the earlier checklist implementation.
+    // Migrate completion states from the original checklist implementation.
     const savedCompletedTasks = localStorage.getItem('myday-completed-tasks')
     const completedTitles: string[] = savedCompletedTasks
       ? JSON.parse(savedCompletedTasks)
@@ -56,35 +73,35 @@ function loadTasks(): Task[] {
       title,
       completed: completedTitles.includes(title),
       createdAt: new Date().toISOString(),
+      taskDate: today,
+      carryForwardDecision: null,
     }))
   } catch {
-    // If browser storage contains invalid data, start with the standard tasks.
     return starterTaskTitles.map((title, index) => ({
       id: `starter-${index + 1}`,
       title,
       completed: false,
       createdAt: new Date().toISOString(),
+      taskDate: today,
+      carryForwardDecision: null,
     }))
   }
 }
 
 function App() {
-  // Detect the device's current timezone
   const deviceTimezone =
     Intl.DateTimeFormat().resolvedOptions().timeZone
+  const today = getLocalDateKey()
 
-  // Task management: load saved tasks or migrate the original checklist.
   const [tasks, setTasks] = useState<Task[]>(loadTasks)
   const [newTaskTitle, setNewTaskTitle] = useState('')
 
-  // Google Calendar data
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([])
   const [totalEvents, setTotalEvents] = useState(0)
   const [calendarStatus, setCalendarStatus] =
     useState<CalendarStatus>('loading')
   const [calendarError, setCalendarError] = useState('')
 
-  // Retrieve Google Calendar events
   useEffect(() => {
     let cancelled = false
 
@@ -133,14 +150,12 @@ function App() {
     }
   }, [deviceTimezone])
 
-  // Save the complete task list on this device whenever it changes.
   useEffect(() => {
     localStorage.setItem('myday-tasks', JSON.stringify(tasks))
   }, [tasks])
 
   const addTask = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-
     const title = newTaskTitle.trim()
     if (!title) return
 
@@ -149,6 +164,8 @@ function App() {
       title,
       completed: false,
       createdAt: new Date().toISOString(),
+      taskDate: today,
+      carryForwardDecision: null,
     }
 
     setTasks((previous) => [newTask, ...previous])
@@ -165,12 +182,30 @@ function App() {
     )
   }
 
-  // Google Calendar login
+  const acceptCarryForward = (taskId: string) => {
+    setTasks((previous) =>
+      previous.map((task) =>
+        task.id === taskId
+          ? { ...task, taskDate: today, carryForwardDecision: 'accepted' }
+          : task
+      )
+    )
+  }
+
+  const rejectCarryForward = (taskId: string) => {
+    setTasks((previous) =>
+      previous.map((task) =>
+        task.id === taskId
+          ? { ...task, carryForwardDecision: 'rejected' }
+          : task
+      )
+    )
+  }
+
   const connectGoogleCalendar = () => {
     window.location.href = 'http://localhost:8001/auth/google/login'
   }
 
-  // Current date and greeting
   const now = new Date()
 
   const formattedDate = now.toLocaleDateString('en-IN', {
@@ -180,7 +215,6 @@ function App() {
   }).toUpperCase()
 
   const hour = now.getHours()
-
   const greeting =
     hour < 12
       ? 'Good morning'
@@ -188,29 +222,16 @@ function App() {
         ? 'Good afternoon'
         : 'Good evening'
 
-  // Format event dates
-  const getDateKey = (date: Date) => {
-    return [
-      date.getFullYear(),
-      String(date.getMonth() + 1).padStart(2, '0'),
-      String(date.getDate()).padStart(2, '0'),
-    ].join('-')
-  }
+  const getDateKey = (date: Date) => getLocalDateKey(date)
 
   const getEventDateLabel = (dateString: string) => {
     const eventDate = new Date(dateString)
-
-    const today = new Date()
+    const currentDate = new Date()
     const tomorrow = new Date()
-    tomorrow.setDate(today.getDate() + 1)
+    tomorrow.setDate(currentDate.getDate() + 1)
 
-    if (getDateKey(eventDate) === getDateKey(today)) {
-      return 'Today'
-    }
-
-    if (getDateKey(eventDate) === getDateKey(tomorrow)) {
-      return 'Tomorrow'
-    }
+    if (getDateKey(eventDate) === getDateKey(currentDate)) return 'Today'
+    if (getDateKey(eventDate) === getDateKey(tomorrow)) return 'Tomorrow'
 
     return eventDate.toLocaleDateString('en-IN', {
       weekday: 'short',
@@ -219,36 +240,45 @@ function App() {
     })
   }
 
-  // Format event times
   const getEventTimeLabel = (event: CalendarEvent) => {
     if (!event.start) return 'Time unavailable'
+    if (!event.start.includes('T')) return 'All day'
 
-    if (!event.start.includes('T')) {
-      return 'All day'
-    }
-
-    const startTime = new Date(event.start).toLocaleTimeString(
-      'en-IN',
-      {
-        hour: 'numeric',
-        minute: '2-digit',
-      }
-    )
+    const startTime = new Date(event.start).toLocaleTimeString('en-IN', {
+      hour: 'numeric',
+      minute: '2-digit',
+    })
 
     if (!event.end) return startTime
 
-    const endTime = new Date(event.end).toLocaleTimeString(
-      'en-IN',
-      {
-        hour: 'numeric',
-        minute: '2-digit',
-      }
-    )
+    const endTime = new Date(event.end).toLocaleTimeString('en-IN', {
+      hour: 'numeric',
+      minute: '2-digit',
+    })
 
     return `${startTime} - ${endTime}`
   }
 
-  const pendingTasks = tasks.filter((task) => !task.completed).length
+  const todaysTasks = tasks.filter((task) => task.taskDate === today)
+  const pendingTasks = todaysTasks.filter((task) => !task.completed).length
+  const carryForwardTasks = tasks.filter(
+    (task) =>
+      task.taskDate < today &&
+      !task.completed &&
+      task.carryForwardDecision == null
+  )
+  const earlierTasks = tasks.filter(
+    (task) => task.taskDate < today && task.carryForwardDecision === 'rejected'
+  )
+
+  const formatTaskDate = (dateKey: string) => {
+    const [year, month, day] = dateKey.split('-').map(Number)
+    return new Date(year, month - 1, day).toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    })
+  }
 
   return (
     <div className="app">
@@ -257,10 +287,7 @@ function App() {
           <h1>MyDay AI</h1>
           <p>Your day, thoughtfully organised.</p>
         </div>
-
-        <button className="icon-button" aria-label="Notifications">
-          ♧
-        </button>
+        <button className="icon-button" aria-label="Notifications">♧</button>
       </header>
 
       <main className="dashboard">
@@ -270,44 +297,61 @@ function App() {
           <p>Let's make today a little more manageable.</p>
         </section>
 
-        {/* Daily briefing */}
         <section className="card briefing">
           <div className="section-heading">
             <span>☀️ Your daily briefing</span>
             <span className="tag">TODAY</span>
           </div>
-
           <h3>You've got this!</h3>
-
           <p>
             {calendarStatus === 'connected'
               ? 'Your upcoming calendar events are ready. Remember to make room for yourself, too.'
               : 'Your day is waiting to be organised. Connect your calendar to get started.'}
           </p>
-
           <div className="briefing-stats">
-            <div>
-              <strong>{totalEvents}</strong>
-              <span>Upcoming appointments</span>
-            </div>
-
-            <div>
-              <strong>{pendingTasks}</strong>
-              <span>Pending tasks</span>
-            </div>
-
-            <div>
-              <strong>1</strong>
-              <span>Wellness goal</span>
-            </div>
+            <div><strong>{totalEvents}</strong><span>Upcoming appointments</span></div>
+            <div><strong>{pendingTasks}</strong><span>Pending tasks</span></div>
+            <div><strong>1</strong><span>Wellness goal</span></div>
           </div>
         </section>
 
-        {/* Upcoming calendar events */}
+        {carryForwardTasks.length > 0 && (
+          <section className="card carry-forward-card">
+            <div className="section-heading">
+              <h3>Tasks to review</h3>
+              <span className="tag">{carryForwardTasks.length} NEED REVIEW</span>
+            </div>
+            <p className="muted">
+              These tasks were left incomplete on an earlier day. Would you like to bring them into today?
+            </p>
+            {carryForwardTasks.map((task) => (
+              <div className="carry-forward-item" key={task.id}>
+                <div className="carry-forward-details">
+                  <strong>{task.title}</strong>
+                  <span>From {formatTaskDate(task.taskDate)}</span>
+                </div>
+                <div className="carry-forward-actions">
+                  <button
+                    className="carry-forward-accept"
+                    onClick={() => acceptCarryForward(task.id)}
+                  >
+                    Carry forward
+                  </button>
+                  <button
+                    className="carry-forward-reject"
+                    onClick={() => rejectCarryForward(task.id)}
+                  >
+                    Not today
+                  </button>
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
+
         <section className="card">
           <div className="section-heading">
             <h3>Upcoming schedule</h3>
-
             <span className="tag">
               {calendarStatus === 'connected'
                 ? 'LIVE CALENDAR'
@@ -316,50 +360,29 @@ function App() {
                   : 'NOT CONNECTED'}
             </span>
           </div>
-
-          {calendarStatus === 'loading' && (
-            <p>Loading your calendar events...</p>
-          )}
-
+          {calendarStatus === 'loading' && <p>Loading your calendar events...</p>}
           {calendarStatus === 'not_connected' && (
-            <p>
-              Connect Google Calendar to see your upcoming appointments.
-            </p>
+            <p>Connect Google Calendar to see your upcoming appointments.</p>
           )}
-
-          {calendarStatus === 'error' && (
-            <p>{calendarError}</p>
+          {calendarStatus === 'error' && <p>{calendarError}</p>}
+          {calendarStatus === 'connected' && calendarEvents.length === 0 && (
+            <p>No upcoming calendar events found.</p>
           )}
-
-          {calendarStatus === 'connected' &&
-            calendarEvents.length === 0 && (
-              <p>No upcoming calendar events found.</p>
-            )}
-
-          {calendarStatus === 'connected' &&
-            calendarEvents.map((event) => (
-              <div className="schedule-item" key={event.id}>
-                <span className="time">
-                  {event.start
-                    ? getEventDateLabel(event.start)
-                    : 'Upcoming'}
-                  <br />
-                  {getEventTimeLabel(event)}
-                </span>
-
-                <div>
-                  <strong>{event.summary}</strong>
-                  <p>Google Calendar</p>
-                </div>
-              </div>
-            ))}
+          {calendarStatus === 'connected' && calendarEvents.map((event) => (
+            <div className="schedule-item" key={event.id}>
+              <span className="time">
+                {event.start ? getEventDateLabel(event.start) : 'Upcoming'}
+                <br />
+                {getEventTimeLabel(event)}
+              </span>
+              <div><strong>{event.summary}</strong><p>Google Calendar</p></div>
+            </div>
+          ))}
         </section>
 
-        {/* Calendar connection */}
         <section className="card">
           <div className="section-heading">
             <h3>Connections</h3>
-
             <span className="tag">
               {calendarStatus === 'connected'
                 ? 'CONNECTED'
@@ -368,19 +391,12 @@ function App() {
                   : 'SET UP'}
             </span>
           </div>
-
           {calendarStatus === 'connected' ? (
             <p>Google Calendar is connected successfully.</p>
           ) : (
             <>
-              <p>
-                Connect your calendar to bring your day together.
-              </p>
-
-              <button
-                className="connect-button"
-                onClick={connectGoogleCalendar}
-              >
+              <p>Connect your calendar to bring your day together.</p>
+              <button className="connect-button" onClick={connectGoogleCalendar}>
                 {calendarStatus === 'error'
                   ? 'Reconnect Google Calendar'
                   : 'Connect Google Calendar'}
@@ -389,21 +405,14 @@ function App() {
           )}
         </section>
 
-        {/* Task management */}
         <section className="card">
           <div className="section-heading">
             <h3>Your priorities</h3>
-
-            <span className="muted">
-              {pendingTasks} pending
-            </span>
+            <span className="muted">{pendingTasks} pending today</span>
           </div>
-
           <p className="muted">
-            Add your priorities and check them off as you complete them.
-            Your tasks are saved on this device.
+            Add your priorities and check them off as you complete them. Your tasks are saved on this device.
           </p>
-
           <form className="task-form" onSubmit={addTask}>
             <input
               className="task-input"
@@ -414,87 +423,64 @@ function App() {
               aria-label="New task"
               maxLength={120}
             />
-            <button
-              className="add-task-button"
-              type="submit"
-              disabled={!newTaskTitle.trim()}
-            >
+            <button className="add-task-button" type="submit" disabled={!newTaskTitle.trim()}>
               Add task
             </button>
           </form>
-
           <div className="task-list">
-            {tasks.map((task) => (
+            {todaysTasks.map((task) => (
               <label className="task" key={task.id}>
                 <input
                   type="checkbox"
                   checked={task.completed}
                   onChange={() => toggleTask(task.id)}
                 />
-
                 <span>{task.title}</span>
               </label>
             ))}
-
-            {tasks.length === 0 && (
-              <p className="empty-tasks">
-                No tasks yet. Add your first priority above.
-              </p>
+            {todaysTasks.length === 0 && (
+              <p className="empty-tasks">No tasks for today yet. Add your first priority above.</p>
             )}
           </div>
         </section>
 
-        {/* Wellness placeholder */}
+        {earlierTasks.length > 0 && (
+          <section className="card earlier-tasks-card">
+            <div className="section-heading">
+              <h3>Kept for later</h3>
+              <span className="muted">{earlierTasks.length} not carried forward</span>
+            </div>
+            <p className="muted">
+              These tasks were not moved into today. They are kept here, not deleted.
+            </p>
+            {earlierTasks.map((task) => (
+              <div className="earlier-task" key={task.id}>
+                <span>{task.title}</span>
+                <small>From {formatTaskDate(task.taskDate)}</small>
+              </div>
+            ))}
+          </section>
+        )}
+
         <section className="card wellness">
-          <div className="section-heading">
-            <h3>Wellness check-in</h3>
-            <span>♡</span>
-          </div>
-
-          <p>
-            Wellness suggestions. Health data integration is not yet connected.
-          </p>
-
+          <div className="section-heading"><h3>Wellness check-in</h3><span>♡</span></div>
+          <p>Wellness suggestions. Health data integration is not yet connected.</p>
           <div className="wellness-grid">
-            <div>
-              <span>💧</span>
-              <strong>Water</strong>
-              <small>Stay hydrated</small>
-            </div>
-
-            <div>
-              <span>🚶</span>
-              <strong>Movement</strong>
-              <small>Find time to move</small>
-            </div>
-
-            <div>
-              <span>🥗</span>
-              <strong>Nutrition</strong>
-              <small>Plan your next meal</small>
-            </div>
+            <div><span>💧</span><strong>Water</strong><small>Stay hydrated</small></div>
+            <div><span>🚶</span><strong>Movement</strong><small>Find time to move</small></div>
+            <div><span>🥗</span><strong>Nutrition</strong><small>Plan your next meal</small></div>
           </div>
         </section>
 
-        {/* Assistant placeholder */}
         <section className="assistant-prompt">
           <div>
             <span className="assistant-icon">✦</span>
-
-            <div>
-              <strong>Ask MyDay</strong>
-              <p>What would you like help with?</p>
-            </div>
+            <div><strong>Ask MyDay</strong><p>What would you like help with?</p></div>
           </div>
-
-          <button aria-label="Start a conversation">
-            →
-          </button>
+          <button aria-label="Start a conversation">→</button>
         </section>
 
-        <footer>
-          MyDay AI · Your personal day companion
-        </footer>
+        <footer>MyDay AI · Your personal day companion</footer>
       </main>
     </div>
   )
