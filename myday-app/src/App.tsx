@@ -110,6 +110,8 @@ function App() {
 
   const [tasks, setTasks] = useState<Task[]>(loadTasks)
   const [newTaskTitle, setNewTaskTitle] = useState('')
+  const [rescheduleTaskId, setRescheduleTaskId] = useState<string | null>(null)
+  const [rescheduleDate, setRescheduleDate] = useState(getNextLocalDateKey())
 
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([])
   const [totalEvents, setTotalEvents] = useState(0)
@@ -198,6 +200,14 @@ function App() {
     )
   }
 
+  const markTaskDone = (taskId: string) => {
+    setTasks((previous) =>
+      previous.map((task) =>
+        task.id === taskId ? { ...task, completed: true } : task
+      )
+    )
+  }
+
   const acceptCarryForward = (taskId: string) => {
     setTasks((previous) =>
       previous.map((task) =>
@@ -206,6 +216,25 @@ function App() {
           : task
       )
     )
+  }
+
+  const saveReschedule = (taskId: string) => {
+    if (!rescheduleDate || rescheduleDate <= today) return
+
+    setTasks((previous) =>
+      previous.map((task) =>
+        task.id === taskId
+          ? {
+              ...task,
+              taskDate: rescheduleDate,
+              carryForwardDecision: null,
+              keepForLaterUntil: null,
+            }
+          : task
+      )
+    )
+    setRescheduleTaskId(null)
+    setRescheduleDate(getNextLocalDateKey())
   }
 
   const keepForLater = (taskId: string) => {
@@ -357,10 +386,28 @@ function App() {
                 </div>
                 <div className="carry-forward-actions">
                   <button
+                    className="carry-forward-done"
+                    onClick={() => markTaskDone(task.id)}
+                  >
+                    Done
+                  </button>
+                  <button
                     className="carry-forward-accept"
                     onClick={() => acceptCarryForward(task.id)}
                   >
                     Carry forward
+                  </button>
+                  <button
+                    className="carry-forward-reschedule"
+                    onClick={() => {
+                      setRescheduleTaskId(
+                        rescheduleTaskId === task.id ? null : task.id
+                      )
+                      setRescheduleDate(getNextLocalDateKey())
+                    }}
+                    aria-expanded={rescheduleTaskId === task.id}
+                  >
+                    Reschedule
                   </button>
                   <button
                     className="carry-forward-reject"
@@ -369,6 +416,35 @@ function App() {
                     Keep for later
                   </button>
                 </div>
+                {rescheduleTaskId === task.id && (
+                  <div className="reschedule-editor">
+                    <label>
+                      Choose a new date
+                      <input
+                        type="date"
+                        min={getNextLocalDateKey()}
+                        value={rescheduleDate}
+                        onChange={(event) => setRescheduleDate(event.target.value)}
+                      />
+                    </label>
+                    <div className="reschedule-editor-actions">
+                      <button
+                        className="reschedule-save"
+                        onClick={() => saveReschedule(task.id)}
+                        disabled={!rescheduleDate || rescheduleDate <= today}
+                      >
+                        Save date
+                      </button>
+                      <button
+                        className="reschedule-cancel"
+                        onClick={() => setRescheduleTaskId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                    <small>This changes the date in MyDay AI only. Google Calendar events are not changed.</small>
+                  </div>
+                )}
               </div>
             ))}
           </section>
