@@ -453,3 +453,85 @@ footer {
     justify-content: flex-start;
   }
 }
+
+
+.carry-forward-done {
+  border: 1px solid #b9d9c5;
+  background: #eef8f1;
+  color: #28633d;
+}
+
+.carry-forward-reschedule {
+  border: 1px solid #cfd5ef;
+  background: #f5f6ff;
+  color: #4654a4;
+}
+
+.reschedule-editor {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 13px;
+  background: #f7f8fc;
+  border: 1px solid #e8eaf2;
+  border-radius: 10px;
+}
+
+.reschedule-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #596174;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.reschedule-editor input {
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 1px solid #dfe2eb;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #252b3a;
+}
+
+.reschedule-editor-actions {
+  display: flex;
+  gap: 7px;
+}
+
+.reschedule-editor-actions button {
+  min-height: 34px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reschedule-save {
+  border: 1px solid #3949ab;
+  background: #3949ab;
+  color: #ffffff;
+}
+
+.reschedule-save:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.reschedule-cancel {
+  border: 1px solid #dfe2eb;
+  background: #ffffff;
+  color: #596174;
+}
+
+.reschedule-editor small {
+  flex-basis: 100%;
+  color: #858b99;
+  font-size: 10px;
+  line-height: 1.5;
+}
