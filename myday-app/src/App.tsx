@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import './App.css'
 
 interface CalendarEvent {
@@ -181,23 +181,6 @@ function App() {
   const deferredTasks = tasks.filter(task => !task.completed && Boolean(task.keepForLaterUntil) && task.keepForLaterUntil! > today)
   const todaysEvents = calendarEvents.filter(event => getEventDateKey(event.start) === today)
 
-  const dailyPlan = useMemo<DailyPlanItem[]>(() => {
-    const appointments: DailyPlanItem[] = todaysEvents.map(event => ({
-      id: `calendar:${event.id}`, kind: 'appointment', title: event.summary,
-      start: event.start, end: event.end, source: 'Google Calendar', completed: false,
-    }))
-    const taskItems: DailyPlanItem[] = todaysTasks.map(task => ({
-      id: `task:${task.id}`, kind: 'task', title: task.title,
-      start: null, end: null, source: 'MyDay AI', completed: task.completed,
-    }))
-    return [...appointments, ...taskItems].sort((a, b) => {
-      if (!a.start && !b.start) return 0
-      if (!a.start) return 1
-      if (!b.start) return -1
-      return new Date(a.start).getTime() - new Date(b.start).getTime()
-    })
-  }, [todaysEvents, todaysTasks])
-
   const formatTaskDate = (dateKey: string) => {
     const [year, month, day] = dateKey.split('-').map(Number)
     return new Date(year, month - 1, day).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -237,22 +220,26 @@ function App() {
           </section>
 
           <section className="card daily-plan-card">
-            <div className="section-heading"><h3>Your day</h3><span className="muted">{dailyPlan.length} items</span></div>
-            {calendarStatus === 'loading' && <p className="muted">Loading your appointments...</p>}
-            {calendarStatus === 'error' && <p className="connection-message">{calendarError}</p>}
-            {calendarStatus === 'not_connected' && <div className="inline-connect"><p>Connect Google Calendar to include your appointments in today's plan.</p><button onClick={connectGoogleCalendar}>Connect calendar</button></div>}
-            {dailyPlan.length === 0 && calendarStatus !== 'loading' && <p className="empty-tasks">Nothing planned yet. Add a task or connect your calendar.</p>}
-            {dailyPlan.map(item => <div className={`plan-item ${item.kind}`} key={item.id}>
-              <div className="plan-time">{item.kind === 'appointment' ? formatEventTime({ id: item.id, summary: item.title, start: item.start, end: item.end }) : 'Any time'}</div>
-              <div className="plan-item-main">
-                {item.kind === 'task' ? <label className="plan-task-label">
-                  <input type="checkbox" checked={item.completed} onChange={() => toggleTask(item.id.replace('task:', ''))} />
-                  <span className={item.completed ? 'completed' : ''}>{item.title}</span>
-                </label> : <strong>{item.title}</strong>}
-                <span className="plan-source">{item.kind === 'appointment' ? 'Appointment · ' : 'Task · '}{item.source}</span>
-              </div>
-              <span className={`plan-kind ${item.kind}`}>{item.kind === 'appointment' ? 'Appointment' : 'Task'}</span>
-            </div>)}
+            <div className="plan-group">
+              <div className="plan-group-heading"><h3>Scheduled</h3><span className="muted">{todaysEvents.length}</span></div>
+              {calendarStatus === 'loading' && <p className="muted">Loading your appointments...</p>}
+              {calendarStatus === 'error' && <p className="connection-message">{calendarError}</p>}
+              {calendarStatus === 'not_connected' && <div className="inline-connect"><p>Connect Google Calendar to include your appointments here.</p><button onClick={connectGoogleCalendar}>Connect calendar</button></div>}
+              {calendarStatus !== 'loading' && calendarStatus !== 'error' && calendarStatus !== 'not_connected' && todaysEvents.length === 0 && <p className="empty-tasks">No appointments scheduled for today.</p>}
+              {todaysEvents.map(event => <div className="scheduled-item" key={event.id}>
+                <span className="scheduled-time">{formatEventTime(event)}</span>
+                <strong>{event.summary}</strong>
+              </div>)}
+            </div>
+
+            <div className="plan-group unscheduled-group">
+              <div className="plan-group-heading"><h3>Unscheduled</h3><span className="muted">{todaysTasks.length}</span></div>
+              {todaysTasks.length === 0 && <p className="empty-tasks">No tasks added yet.</p>}
+              {todaysTasks.map(task => <label className="unscheduled-item" key={task.id}>
+                <input type="checkbox" checked={task.completed} onChange={() => toggleTask(task.id)} />
+                <span className={task.completed ? 'completed' : ''}>{task.title}</span>
+              </label>)}
+            </div>
           </section>
 
           <section className="card">
