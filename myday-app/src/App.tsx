@@ -21,10 +21,6 @@ interface Task {
 type CalendarStatus = 'loading' | 'connected' | 'not_connected' | 'error'
 type Screen = 'today' | 'assistant' | 'progress' | 'connections' | 'settings'
 
-type DailyPlanItem =
-  | { id: string; kind: 'appointment'; title: string; start: string | null; end: string | null; source: 'Google Calendar'; completed: false }
-  | { id: string; kind: 'task'; title: string; start: null; end: null; source: 'MyDay AI'; completed: boolean }
-
 const starterTaskTitles = ['Review today’s tasks', 'Spend time learning', 'Make time for a walk']
 
 function getLocalDateKey(date = new Date()) {
