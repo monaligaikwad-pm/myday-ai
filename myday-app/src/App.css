@@ -25,18 +25,18 @@ button { cursor: pointer; }
 .briefing-stats strong { color:#3949ab; font-size:23px; }
 .briefing-stats span { color:#70778a; font-size:11px; }
 .briefing-note { margin:15px 0 0; color:#737b8b; font-size:11px; }
-.daily-plan-card { padding-bottom:8px; }
-.plan-item { display:grid; grid-template-columns:90px minmax(0,1fr) auto; align-items:center; gap:12px; padding:15px 0; border-top:1px solid #f0f1f5; }
-.plan-time { color:#5967bd; font-size:11px; font-weight:650; }
-.plan-item-main { display:flex; flex-direction:column; gap:5px; min-width:0; }
-.plan-item-main>strong,.plan-task-label { font-size:13px; }
-.plan-task-label { display:flex; align-items:center; gap:9px; min-width:0; cursor:pointer; }
-.plan-task-label input { width:16px; height:16px; flex:0 0 auto; accent-color:#5865bd; }
-.plan-task-label span { overflow-wrap:anywhere; }
-.plan-task-label .completed { color:#9298a5; text-decoration:line-through; }
-.plan-source { color:#858b99; font-size:10px; }
-.plan-kind { padding:5px 7px; border-radius:7px; background:#f0f1ff; color:#5865b5; font-size:9px; white-space:nowrap; }
-.plan-kind.task { background:#f2f7f4; color:#39734e; }
+.daily-plan-card { padding-bottom:18px; }
+.plan-group-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+.plan-group-heading h3 { margin:0; font-size:14px; }
+.plan-group-heading .muted { font-size:11px !important; }
+.scheduled-item { display:flex; align-items:center; gap:14px; margin-top:8px; padding:13px 14px; border:1px solid #e9ecf6; border-radius:11px; background:#f7f8fc; }
+.scheduled-time { flex:0 0 92px; color:#5967bd; font-size:11px; font-weight:650; }
+.scheduled-item strong { min-width:0; font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
+.unscheduled-group { margin-top:20px; padding-top:17px; border-top:1px solid #eceef3; }
+.unscheduled-item { display:flex; align-items:center; gap:10px; min-width:0; padding:11px 2px; border-top:1px solid #f1f2f6; cursor:pointer; }
+.unscheduled-item input { width:16px; height:16px; flex:0 0 auto; accent-color:#5865bd; }
+.unscheduled-item span { min-width:0; font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
+.unscheduled-item .completed { color:#9298a5; text-decoration:line-through; }
 .inline-connect { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .inline-connect p,.connection-message { color:#737b8b; font-size:12px; line-height:1.5; }
 .inline-connect button,.connection-card button { padding:9px 12px; border:0; border-radius:8px; background:#3949ab; color:#fff; font-size:11px; font-weight:600; white-space:nowrap; }
@@ -101,8 +101,9 @@ button { cursor: pointer; }
   .dashboard { width:min(100% - 24px,760px); margin-top:22px; }
   .greeting h2,.page-intro h2 { font-size:23px; }
   .card { padding:17px; }
-  .plan-item { grid-template-columns:72px minmax(0,1fr); gap:9px; }
-  .plan-kind { grid-column:2; justify-self:start; }
+  .scheduled-item { align-items:flex-start; gap:10px; padding:12px; }
+  .scheduled-time { flex-basis:76px; font-size:10px; }
+  .scheduled-item strong { font-size:12px; }
   .carry-forward-item { align-items:flex-start; flex-direction:column; }
   .carry-forward-actions { justify-content:flex-start; }
   .task-form { gap:7px; }
