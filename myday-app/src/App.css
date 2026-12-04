@@ -30,7 +30,7 @@ button { cursor: pointer; }
 .plan-group-heading h3 { margin:0; font-size:14px; }
 .plan-group-heading .muted { font-size:11px !important; }
 .scheduled-item { display:grid; grid-template-columns:104px minmax(0,1fr); align-items:start; gap:12px; margin-top:8px; padding:13px 14px; border:1px solid #e9ecf6; border-radius:11px; background:#f7f8fc; text-align:left; }
-.scheduled-time { display:inline-flex; align-items:center; justify-content:center; min-height:30px; padding:6px 9px; border:1px solid #e1e5f5; border-radius:8px; background:#fff; color:#5967bd; font-size:10px; font-weight:700; line-height:1.3; text-align:center; }
+.scheduled-time { display:inline-flex; align-items:center; justify-content:flex-start; width:100%; min-height:30px; padding:6px 9px; border:1px solid #e1e5f5; border-radius:8px; background:#fff; color:#5967bd; font-size:10px; font-weight:700; line-height:1.3; text-align:left; white-space:nowrap; }
 .scheduled-item strong { display:block; min-width:0; padding-top:5px; font-size:12px; line-height:1.5; overflow-wrap:break-word; word-break:normal; }
 .unscheduled-group { margin-top:20px; padding-top:17px; border-top:1px solid #eceef3; }
 .unscheduled-item { display:flex; align-items:center; gap:10px; min-width:0; padding:11px 2px; border-top:1px solid #f1f2f6; cursor:pointer; }
