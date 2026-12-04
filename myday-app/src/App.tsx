@@ -170,7 +170,6 @@ function App() {
   const now = new Date()
   const greeting = now.getHours() < 12 ? 'Good morning' : now.getHours() < 17 ? 'Good afternoon' : 'Good evening'
   const formattedDate = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
-  const todaysTasks = tasks.filter(task => task.taskDate === today)
   const actionRequiredTasks = tasks.filter(task => !task.completed && task.taskDate <= today &&
     (!task.keepForLaterUntil || task.keepForLaterUntil <= today))
   const completedTasks = tasks.filter(task => task.completed).sort((a, b) =>
