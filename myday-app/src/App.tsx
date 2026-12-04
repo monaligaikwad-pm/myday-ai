@@ -171,7 +171,8 @@ function App() {
   const greeting = now.getHours() < 12 ? 'Good morning' : now.getHours() < 17 ? 'Good afternoon' : 'Good evening'
   const formattedDate = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
   const todaysTasks = tasks.filter(task => task.taskDate === today)
-  const pendingTasks = todaysTasks.filter(task => !task.completed).length
+  const actionRequiredTasks = todaysTasks.filter(task => !task.completed)
+  const pendingTasks = actionRequiredTasks.length
   const reviewTasks = tasks.filter(task => task.taskDate < today && !task.completed &&
     (!task.keepForLaterUntil || task.keepForLaterUntil <= today))
   const deferredTasks = tasks.filter(task => !task.completed && Boolean(task.keepForLaterUntil) && task.keepForLaterUntil! > today)
@@ -229,9 +230,9 @@ function App() {
             </div>
 
             <div className="plan-group unscheduled-group">
-              <div className="plan-group-heading"><h3>Unscheduled</h3><span className="muted">{todaysTasks.length}</span></div>
-              {todaysTasks.length === 0 && <p className="empty-tasks">No tasks added yet.</p>}
-              {todaysTasks.map(task => <label className="unscheduled-item" key={task.id}>
+              <div className="plan-group-heading"><h3>Action Required</h3><span className="muted">{actionRequiredTasks.length}</span></div>
+              {actionRequiredTasks.length === 0 && <p className="empty-tasks">No tasks requiring action.</p>}
+              {actionRequiredTasks.map(task => <label className="unscheduled-item" key={task.id}>
                 <input type="checkbox" checked={task.completed} onChange={() => toggleTask(task.id)} />
                 <span className={task.completed ? 'completed' : ''}>{task.title}</span>
               </label>)}
