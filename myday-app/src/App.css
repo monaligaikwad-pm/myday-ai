@@ -3,7 +3,7 @@
 body { margin: 0; background: #f6f7fb; color: #252b3a; font-family: Inter, Arial, sans-serif; }
 button, input { font: inherit; }
 button { cursor: pointer; }
-.app { min-height: 100vh; padding-bottom: 88px; }
+.app { min-height: 100vh; padding-bottom: 88px; text-align: left; }
 .header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:18px max(20px, calc((100% - 820px)/2)); background:#fff; border-bottom:1px solid #eceef3; }
 .brand-button { display:flex; flex-direction:column; gap:4px; padding:0; border:0; background:transparent; text-align:left; color:#3949ab; }
 .brand-button strong { font-size:21px; }
@@ -29,18 +29,18 @@ button { cursor: pointer; }
 .plan-group-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
 .plan-group-heading h3 { margin:0; font-size:14px; }
 .plan-group-heading .muted { font-size:11px !important; }
-.scheduled-item { display:flex; align-items:center; gap:14px; margin-top:8px; padding:13px 14px; border:1px solid #e9ecf6; border-radius:11px; background:#f7f8fc; }
-.scheduled-time { flex:0 0 92px; color:#5967bd; font-size:11px; font-weight:650; }
-.scheduled-item strong { min-width:0; font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
+.scheduled-item { display:grid; grid-template-columns:104px minmax(0,1fr); align-items:start; gap:12px; margin-top:8px; padding:13px 14px; border:1px solid #e9ecf6; border-radius:11px; background:#f7f8fc; text-align:left; }
+.scheduled-time { display:inline-flex; align-items:center; justify-content:center; min-height:30px; padding:6px 9px; border:1px solid #e1e5f5; border-radius:8px; background:#fff; color:#5967bd; font-size:10px; font-weight:700; line-height:1.3; text-align:center; }
+.scheduled-item strong { display:block; min-width:0; padding-top:5px; font-size:12px; line-height:1.5; overflow-wrap:break-word; word-break:normal; }
 .unscheduled-group { margin-top:20px; padding-top:17px; border-top:1px solid #eceef3; }
 .unscheduled-item { display:flex; align-items:center; gap:10px; min-width:0; padding:11px 2px; border-top:1px solid #f1f2f6; cursor:pointer; }
 .unscheduled-item input { width:16px; height:16px; flex:0 0 auto; accent-color:#5865bd; }
 .unscheduled-item span { min-width:0; font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
 .unscheduled-item .completed { color:#9298a5; text-decoration:line-through; }
 .action-task-item { padding:13px 0; border-top:1px solid #f1f2f6; }
-.action-task-main { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+.action-task-main { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; text-align:left; }
 .action-task-copy { display:flex; flex:1; min-width:0; flex-direction:column; gap:5px; }
-.action-task-copy strong { font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
+.action-task-copy strong { font-size:12px; line-height:1.5; overflow-wrap:break-word; word-break:normal; }
 .action-task-copy small { color:#858b99; font-size:10px; }
 .action-task-buttons { display:flex; flex:0 0 auto; flex-wrap:wrap; gap:7px; }
 .action-task-buttons button,.later-picker button { padding:8px 11px; border-radius:8px; font-size:10px; font-weight:650; }
@@ -121,9 +121,11 @@ button { cursor: pointer; }
   .dashboard { width:min(100% - 24px,760px); margin-top:22px; }
   .greeting h2,.page-intro h2 { font-size:23px; }
   .card { padding:17px; }
-  .scheduled-item { align-items:flex-start; gap:10px; padding:12px; }
-  .scheduled-time { flex-basis:76px; font-size:10px; }
-  .scheduled-item strong { font-size:12px; }
+  .scheduled-item { grid-template-columns:88px minmax(0,1fr); align-items:start; gap:10px; padding:12px; }
+  .scheduled-time { min-height:28px; padding:5px 6px; font-size:9px; }
+  .scheduled-item strong { padding-top:4px; font-size:12px; }
+  .action-task-main { flex-direction:column; gap:10px; }
+  .action-task-buttons { align-self:flex-start; }
   .carry-forward-item { align-items:flex-start; flex-direction:column; }
   .carry-forward-actions { justify-content:flex-start; }
   .task-form { gap:7px; }
