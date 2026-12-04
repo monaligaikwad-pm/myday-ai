@@ -16,6 +16,7 @@ interface Task {
   taskDate: string
   carryForwardDecision?: 'accepted' | 'rejected' | null
   keepForLaterUntil?: string | null
+  completedAt?: string | null
 }
 
 type CalendarStatus = 'loading' | 'connected' | 'not_connected' | 'error'
@@ -49,6 +50,7 @@ function loadTasks(): Task[] {
           taskDate: task.taskDate || today,
           carryForwardDecision: task.carryForwardDecision ?? null,
           keepForLaterUntil: task.keepForLaterUntil ?? (task.carryForwardDecision === 'rejected' ? today : null),
+          completedAt: task.completedAt ?? null,
         }))
       }
     }
@@ -87,8 +89,9 @@ function App() {
   const [screen, setScreen] = useState<Screen>('today')
   const [tasks, setTasks] = useState<Task[]>(loadTasks)
   const [newTaskTitle, setNewTaskTitle] = useState('')
-  const [rescheduleTaskId, setRescheduleTaskId] = useState<string | null>(null)
-  const [rescheduleDate, setRescheduleDate] = useState(getNextLocalDateKey())
+  const [laterTaskId, setLaterTaskId] = useState<string | null>(null)
+  const [laterDate, setLaterDate] = useState(getNextLocalDateKey())
+  const [undoTask, setUndoTask] = useState<Task | null>(null)
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([])
   const [calendarStatus, setCalendarStatus] = useState<CalendarStatus>('loading')
   const [calendarError, setCalendarError] = useState('')
@@ -131,39 +134,36 @@ function App() {
     if (!title) return
     setTasks(previous => [{
       id: createTaskId(), title, completed: false, createdAt: new Date().toISOString(),
-      taskDate: today, carryForwardDecision: null, keepForLaterUntil: null,
+      taskDate: today, carryForwardDecision: null, keepForLaterUntil: null, completedAt: null,
     }, ...previous])
     setNewTaskTitle('')
   }
 
-  const toggleTask = (taskId: string) => setTasks(previous => previous.map(task =>
-    task.id === taskId ? { ...task, completed: !task.completed } : task
-  ))
-
-  const markTaskDone = (taskId: string) => setTasks(previous => previous.map(task =>
-    task.id === taskId ? { ...task, completed: true } : task
-  ))
-
-  const acceptCarryForward = (taskId: string) => setTasks(previous => previous.map(task =>
-    task.id === taskId ? { ...task, taskDate: today, carryForwardDecision: 'accepted', keepForLaterUntil: null } : task
-  ))
-
-  const saveReschedule = (taskId: string) => {
-    if (!rescheduleDate || rescheduleDate <= today) return
-    setTasks(previous => previous.map(task => task.id === taskId
-      ? { ...task, taskDate: rescheduleDate, carryForwardDecision: null, keepForLaterUntil: null }
-      : task
+  const markTaskDone = (taskId: string) => {
+    const task = tasks.find(item => item.id === taskId)
+    if (!task) return
+    setUndoTask(task)
+    setTasks(previous => previous.map(item => item.id === taskId
+      ? { ...item, completed: true, completedAt: new Date().toISOString() }
+      : item
     ))
-    setRescheduleTaskId(null)
-    setRescheduleDate(getNextLocalDateKey())
+    window.setTimeout(() => setUndoTask(current => current?.id === taskId ? null : current), 5000)
   }
 
-  const keepForLater = (taskId: string) => {
-    const remindAgainOn = getNextLocalDateKey()
+  const undoTaskDone = () => {
+    if (!undoTask) return
+    setTasks(previous => previous.map(item => item.id === undoTask.id ? undoTask : item))
+    setUndoTask(null)
+  }
+
+  const saveDoItLater = (taskId: string, date: string) => {
+    if (!date || date <= today) return
     setTasks(previous => previous.map(task => task.id === taskId
-      ? { ...task, carryForwardDecision: 'rejected', keepForLaterUntil: remindAgainOn }
+      ? { ...task, keepForLaterUntil: date }
       : task
     ))
+    setLaterTaskId(null)
+    setLaterDate(getNextLocalDateKey())
   }
 
   const connectGoogleCalendar = () => { window.location.href = 'http://localhost:8001/auth/google/login' }
@@ -171,11 +171,12 @@ function App() {
   const greeting = now.getHours() < 12 ? 'Good morning' : now.getHours() < 17 ? 'Good afternoon' : 'Good evening'
   const formattedDate = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })
   const todaysTasks = tasks.filter(task => task.taskDate === today)
-  const actionRequiredTasks = todaysTasks.filter(task => !task.completed)
-  const pendingTasks = actionRequiredTasks.length
-  const reviewTasks = tasks.filter(task => task.taskDate < today && !task.completed &&
+  const actionRequiredTasks = tasks.filter(task => !task.completed && task.taskDate <= today &&
     (!task.keepForLaterUntil || task.keepForLaterUntil <= today))
-  const deferredTasks = tasks.filter(task => !task.completed && Boolean(task.keepForLaterUntil) && task.keepForLaterUntil! > today)
+  const completedTasks = tasks.filter(task => task.completed).sort((a, b) =>
+    (b.completedAt || '').localeCompare(a.completedAt || '')
+  )
+  const pendingTasks = actionRequiredTasks.length
   const todaysEvents = calendarEvents.filter(event => getEventDateKey(event.start) === today)
 
   const formatTaskDate = (dateKey: string) => {
@@ -232,10 +233,24 @@ function App() {
             <div className="plan-group unscheduled-group">
               <div className="plan-group-heading"><h3>Action Required</h3><span className="muted">{actionRequiredTasks.length}</span></div>
               {actionRequiredTasks.length === 0 && <p className="empty-tasks">No tasks requiring action.</p>}
-              {actionRequiredTasks.map(task => <label className="unscheduled-item" key={task.id}>
-                <input type="checkbox" checked={task.completed} onChange={() => toggleTask(task.id)} />
-                <span className={task.completed ? 'completed' : ''}>{task.title}</span>
-              </label>)}
+              {actionRequiredTasks.map(task => <div className="action-task-item" key={task.id}>
+                <div className="action-task-main">
+                  <div className="action-task-copy">
+                    <strong>{task.title}</strong>
+                    {task.taskDate < today && <small>Carried forward from {formatTaskDate(task.taskDate)}</small>}
+                  </div>
+                  <div className="action-task-buttons">
+                    <button className="task-done-button" onClick={() => markTaskDone(task.id)}>Done</button>
+                    <button className="task-later-button" onClick={() => { setLaterTaskId(laterTaskId === task.id ? null : task.id); setLaterDate(getNextLocalDateKey()) }} aria-expanded={laterTaskId === task.id}>Do It Later</button>
+                  </div>
+                </div>
+                {laterTaskId === task.id && <div className="later-picker">
+                  <p>When would you like this task to come back?</p>
+                  <button className="later-tomorrow-button" onClick={() => saveDoItLater(task.id, getNextLocalDateKey())}>Tomorrow</button>
+                  <label>Choose a date<input type="date" min={getNextLocalDateKey()} value={laterDate} onChange={event => setLaterDate(event.target.value)} /></label>
+                  <button className="later-save-button" onClick={() => saveDoItLater(task.id, laterDate)} disabled={!laterDate || laterDate <= today}>Save date</button>
+                </div>}
+              </div>)}
             </div>
           </section>
 
@@ -247,38 +262,13 @@ function App() {
             </form>
           </section>
 
-          {reviewTasks.length > 0 && <section className="card carry-forward-card">
-            <div className="section-heading"><h3>Needs your attention</h3><span className="tag">{reviewTasks.length} TO REVIEW</span></div>
-            <p className="muted">These tasks are from earlier days. Decide what you'd like to do with them.</p>
-            {reviewTasks.map(task => <div className="carry-forward-item" key={task.id}>
-              <div className="carry-forward-details"><strong>{task.title}</strong><span>From {formatTaskDate(task.taskDate)}</span></div>
-              <div className="carry-forward-actions">
-                <button className="carry-forward-done" onClick={() => markTaskDone(task.id)}>Done</button>
-                <button className="carry-forward-accept" onClick={() => acceptCarryForward(task.id)}>Proceed</button>
-                <button className="carry-forward-reschedule" onClick={() => { setRescheduleTaskId(rescheduleTaskId === task.id ? null : task.id); setRescheduleDate(getNextLocalDateKey()) }} aria-expanded={rescheduleTaskId === task.id}>Reschedule</button>
-                <button className="carry-forward-reject" onClick={() => keepForLater(task.id)}>Do it later</button>
-              </div>
-              {rescheduleTaskId === task.id && <div className="reschedule-editor">
-                <label>Choose a new date<input type="date" min={getNextLocalDateKey()} value={rescheduleDate} onChange={event => setRescheduleDate(event.target.value)} /></label>
-                <div className="reschedule-editor-actions">
-                  <button className="reschedule-save" onClick={() => saveReschedule(task.id)} disabled={!rescheduleDate || rescheduleDate <= today}>Save date</button>
-                  <button className="reschedule-cancel" onClick={() => setRescheduleTaskId(null)}>Cancel</button>
-                </div>
-                <small>This changes the date in MyDay AI only. Google Calendar events are not changed.</small>
-              </div>}
-            </div>)}
-          </section>}
-
-          {deferredTasks.length > 0 && <section className="card keep-later-card">
-            <div className="section-heading"><h3>Do it later</h3><span className="muted">{deferredTasks.length} saved</span></div>
-            <p className="muted">These tasks will return for review on the next day.</p>
-            {deferredTasks.map(task => <div className="keep-later-item" key={task.id}><span>{task.title}</span><small>Back on {formatTaskDate(task.keepForLaterUntil!)}</small></div>)}
-          </section>}
+          {undoTask && <div className="undo-toast" role="status"><span>“{undoTask.title}” marked done.</span><button onClick={undoTaskDone}>Undo</button></div>}
         </>}
 
         {screen === 'assistant' && <section className="page-intro"><p className="eyebrow">YOUR PERSONAL COMPANION</p><h2>Assistant</h2><p>Ask MyDay AI about your appointments, tasks or wellness goals.</p><div className="card"><h3>What would you like help with?</h3><div className="suggestion-list">{['What does my day look like?','Help me prioritise my tasks','When am I free today?','Help me make time for wellness'].map(prompt => <button key={prompt} onClick={() => setScreen('today')}>{prompt} <span>→</span></button>)}</div><p className="muted">Conversational AI actions will be connected to your daily plan in a later phase.</p></div></section>}
 
-        {screen === 'progress' && <section className="page-intro"><p className="eyebrow">SMALL STEPS, MEANINGFUL PROGRESS</p><h2>My Progress</h2><p>A gentle view of your routines and wellbeing.</p><div className="card"><h3>Wellness check-in</h3><p className="muted">These are planning prompts, not connected health measurements.</p><div className="wellness-grid"><div><span>💧</span><strong>Water</strong><small>Make time to hydrate</small></div><div><span>🚶</span><strong>Movement</strong><small>Find time to move</small></div><div><span>🥗</span><strong>Nutrition</strong><small>Plan your next meal</small></div></div></div><div className="card"><h3>Productivity</h3><div className="progress-summary"><strong>{todaysTasks.filter(task => task.completed).length} / {todaysTasks.length}</strong><span>Tasks completed today</span></div></div></section>}
+        {screen === 'progress' && <section className="page-intro"><p className="eyebrow">SMALL STEPS, MEANINGFUL PROGRESS</p><h2>My Progress</h2><p>A gentle view of your routines and wellbeing.</p><div className="card"><h3>Wellness check-in</h3><p className="muted">These are planning prompts, not connected health measurements.</p><div className="wellness-grid"><div><span>💧</span><strong>Water</strong><small>Make time to hydrate</small></div><div><span>🚶</span><strong>Movement</strong><small>Find time to move</small></div><div><span>🥗</span><strong>Nutrition</strong><small>Plan your next meal</small></div></div></div><div className="card"><h3>Productivity</h3><div className="progress-summary"><strong>{completedTasks.filter(task => task.completedAt && getLocalDateKey(new Date(task.completedAt)) === today).length}</strong><span>Tasks completed today</span></div></div>
+          <div className="card"><h3>Completed tasks</h3>{completedTasks.length === 0 ? <p className="muted">Completed tasks will appear here.</p> : completedTasks.map(task => <div className="completed-history-item" key={task.id}><strong>{task.title}</strong><small>Completed {task.completedAt ? new Date(task.completedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : 'previously'}</small></div>)}</div></section>}
 
         {screen === 'connections' && <section className="page-intro"><p className="eyebrow">BRING YOUR EVERYDAY APPS TOGETHER</p><h2>Connections</h2><p>Choose which services MyDay AI can use to organise your day.</p>
           <div className="connection-card"><div><strong>Google Calendar</strong><p>Appointments and events</p></div><span className={`status ${calendarStatus}`}>{calendarStatus === 'connected' ? 'Connected' : calendarStatus === 'loading' ? 'Checking' : calendarStatus === 'error' ? 'Connection issue' : 'Not connected'}</span>{calendarStatus !== 'connected' && <button onClick={connectGoogleCalendar}>Connect</button>}</div>
